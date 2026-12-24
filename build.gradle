@@ -1,45 +1,80 @@
 plugins {
-    id 'babric-loom' version '1.5-SNAPSHOT'
     id 'maven-publish'
+    id 'net.fabricmc.fabric-loom-remap' version '1.17.21'
+    id 'babric-loom-extension' version '1.17.5'
+    id 'info.solidsoft.pitest' version '1.19.0'
 }
 
-sourceCompatibility = targetCompatibility = JavaVersion.VERSION_1_8
-
-archivesBaseName = project.archives_base_name
+base {
+    archivesName = project.archives_base_name
+}
 version = project.mod_version
 group = project.maven_group
 
 loom {
-    gluedMinecraftJar()
-    customMinecraftManifest.set("https://babric.github.io/manifest-polyfill/${minecraft_version}.json")
-    intermediaryUrl.set("https://maven.glass-launcher.net/babric/babric/intermediary/%1\$s/intermediary-%1\$s-v2.jar")
+    // MCP mappings (tiny v2, intermediary -> named) use a client-only Minecraft jar (replaces gluedMinecraftJar())
+    clientOnlyMinecraftJar()
 }
 
 repositories {
+    mavenCentral()
     maven {
         name = 'Babric'
         url = 'https://maven.glass-launcher.net/babric'
+    }
+
+    maven {
+        url = 'https://jitpack.io'
+        content { includeGroup 'com.github.ChadGamer82342' }
     }
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "babric:barn:${project.yarn_mappings}:v2"
+    mappings 'com.github.ChadGamer82342:babric-MCP-Mappings:b1.7.3-v2.0:v2'
     modImplementation "babric:fabric-loader:${project.loader_version}"
 
     implementation "org.slf4j:slf4j-api:1.8.0-beta4"
     implementation "org.apache.logging.log4j:log4j-slf4j18-impl:2.16.0"
+    testImplementation 'org.junit.jupiter:junit-jupiter:6.2.0-M1'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.2.0-M1'
 }
 
-processResources {
-    inputs.property "version", project.version
-
-    filesMatching("fabric.mod.json") {
-        expand "version": project.version
+test {
+    useJUnitPlatform()
+    testLogging {
+        events "passed", "failed", "skipped"
     }
 }
 
+processResources {
+    def modVersion = project.version
+    inputs.property "version", modVersion
+
+    filesMatching("fabric.mod.json") {
+        expand "version": modVersion
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = "UTF-8"
+    options.release = 8
+}
+
+// JUnit 6 requires Java 17; only the tests, which never ship, are compiled for it.
+tasks.named('compileTestJava') {
+    options.release = 17
+}
+
+// Anything that ends up in a jar must compile warning-free. -classfile: Minecraft's own v49 classes; -options: Java 8 target notice.
+tasks.named('compileJava') {
+    options.compilerArgs += ['-Xlint:all,-options,-classfile', '-Werror']
+}
+
 java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+
     // Loom will automatically attach sourcesJar to a RemapSourcesJar task and to the "build" task
     // if it is present.
     // If you remove this line, sources will not be generated.
@@ -48,7 +83,8 @@ java {
 
 jar {
     from("LICENSE") {
-        rename { "${it}_${project.archivesBaseName}" }
+        def archivesName = base.archivesName.get()
+        rename { "${it}_${archivesName}" }
     }
 }
 
@@ -67,4 +103,18 @@ publishing {
         // The repositories here will be used for publishing your artifact, not for
         // retrieving dependencies.
     }
+}
+
+// Beta 1.7.3 extends java.applet.Applet, which was removed in JDK 26.
+// Game JVM uses Java 17: loader 0.14.6 bundles ASM 9.3 (reads classes only up to Java 19).
+tasks.withType(JavaExec).configureEach {
+    javaLauncher = javaToolchains.launcherFor {
+        languageVersion = JavaLanguageVersion.of(17)
+        vendor = JvmVendorSpec.ADOPTIUM
+    }
+
+    // profilers (JFR/JMC) attribute samples to the real inlined line instead of the nearest safepoint
+    jvmArgs '-XX:+UnlockDiagnosticVMOptions', '-XX:+DebugNonSafepoints'
+    // GLFW would go native Wayland, where the pointer stays locked in inventories and there is no window icon
+    if (System.getenv('DISPLAY')) environment 'XDG_SESSION_TYPE', 'x11'
 }
