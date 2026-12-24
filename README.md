@@ -7,7 +7,7 @@ This isn't maintained, use https://github.com/calmilamsy/stationapi-example-mod 
 ## Requirements
 
 - JDK 21 or newer to run Gradle.
-- Java 17 to run the game. Gradle downloads it if it isn't installed.
+- Temurin 17 to run the game. Gradle downloads it if it isn't installed.
 
 The built mod targets Java 8.
 
@@ -23,10 +23,10 @@ For IDE setup, see the [fabric wiki page](https://fabricmc.net/wiki/tutorial:set
 
 ## Mappings
 
-This template uses [babric MCP mappings](https://github.com/ChadGamer82342/babric-MCP-Mappings) (`b1.7.3-v2.0`, pulled from JitPack) instead of Barn. Class, method and field names follow MCP, so code written against Barn names needs renaming.
+This template uses [babric MCP mappings](https://github.com/ChadGamer82342/babric-MCP-Mappings) (`b1.7.3-v2.1`, pinned by commit, pulled from JitPack) instead of Barn. Class, method and field names follow MCP, so code written against Barn names needs renaming.
 
 - The mappings are used with a client-only Minecraft jar (`clientOnlyMinecraftJar()` in `build.gradle`), so develop and test against the client.
-- `yarn_mappings` in `gradle.properties` is no longer used. To change mappings, edit the `mappings` line in `build.gradle`.
+- To change mappings, edit the `mappings` line in `build.gradle`.
 
 ## Testing
 
@@ -40,7 +40,7 @@ Put tests in `src/test/java/` and run them with:
 
 Tests are compiled for Java 17, while the mod itself stays on Java 8.
 
-`./gradlew pitest` checks how well your tests catch changes to the code. It fails with "No mutations found" until you add a `pitest` block to `build.gradle` that points `targetClasses` at your package. PIT also needs `junit5PluginVersion` set there to run JUnit tests.
+`./gradlew pitest` checks how well your tests catch changes to the code. It is set up in the `pitest` block in `build.gradle`. If you rename your package, update `targetClasses` there.
 
 ## Compiler warnings
 
